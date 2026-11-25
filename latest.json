@@ -1,8 +1,8 @@
 {
   "schema": "abred.android.update/v1",
   "application_id": "com.aistudio.audiobookred.player.debug",
-  "version_name": "0.5.3.8.6.4-debug",
-  "version_code": 103,
+  "version_name": "0.5.3.8.6.1-debug",
+  "version_code": 100,
   "mandatory": false,
   "release_notes": "• Тестовое обновление для проверки системного экрана завершения установки и действия «Открыть» при обновлении через кнопку внутри приложения.\n",
   "size_bytes": 27706747,
