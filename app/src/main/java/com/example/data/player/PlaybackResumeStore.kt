@@ -107,6 +107,7 @@ class PlaybackResumeStore(context: Context, preferencesName: String = "audiobook
         positionMs: Long,
         speed: Float,
     ) {
+        if (!UserDataRestoreGate.playbackWritesAllowed()) return
         val existing = get(bookId, sourceCode)
         if (existing?.dirty == true) return
         write(

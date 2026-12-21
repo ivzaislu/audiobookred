@@ -68,7 +68,6 @@ internal data class TextReaderDestination(val bookId: String) : NavKey
 @Serializable
 internal data class TextAuthorDestination(
     val sourceCode: String, val authorName: String,
-    val entryId: String = java.util.UUID.randomUUID().toString(),
 ) : NavKey
 
 /** Return to an existing text destination instead of stacking another copy of its saved state. */

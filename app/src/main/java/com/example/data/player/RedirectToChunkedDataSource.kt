@@ -104,8 +104,16 @@ internal class RedirectToChunkedDataSource(
         }
 
         if (!openNextChunk()) {
-            opened = true
-            return 0L
+            // openNextChunk() rethrows open failures; a false return here means the
+            // requested range is already exhausted (zero-length request). Anything
+            // else must surface as an error instead of a silent empty stream.
+            if (atRequestedEnd()) {
+                opened = true
+                return 0L
+            }
+            throw IOException(
+                "redirectto.cc CDN failed to open the first chunk at byte ${effectiveSpec.position}",
+            )
         }
         opened = true
 

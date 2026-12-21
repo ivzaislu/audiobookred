@@ -60,16 +60,22 @@ internal fun PreparedBookDetailScreen(
         viewModel.load(routeId, downloaded)
     }
 
+    // A required browser challenge needs the whole screen: the Cloudflare
+    // interstitial (checkbox + verification text) does not fit the 420dp
+    // cover-sized hero box and cannot be scrolled inside it. Render the
+    // challenge full-screen while it is required, mirroring the catalog
+    // behavior, then return to the detail view once it resolves.
+    if (browserChallengeSession != null && browserChallengeRequestId != null) {
+        BrowserChallengeGate(
+            session = browserChallengeSession,
+            hostedRequestId = browserChallengeRequestId,
+            inline = true,
+        )
+        return
+    }
+
     val book = state.book
     if (book == null) {
-        if (browserChallengeSession != null && browserChallengeRequestId != null) {
-            BrowserChallengeGate(
-                session = browserChallengeSession,
-                hostedRequestId = browserChallengeRequestId,
-                inline = true,
-            )
-            return
-        }
         BookDetailUnavailableState(
             error = state.error,
             loading = state.loading,

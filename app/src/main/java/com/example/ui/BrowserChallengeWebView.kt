@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -185,115 +186,120 @@ internal fun BrowserChallengeWebView(
                     .fillMaxWidth()
                     .weight(1f),
             ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { context ->
-                        WebView(context).apply {
-                            webView = this
-                            browserUserAgent = chooseBrowserChallengeUserAgent(
-                                currentWebViewUserAgent = settings.userAgentString,
-                                defaultWebViewUserAgent = runCatching {
-                                    WebSettings.getDefaultUserAgent(context)
-                                }.getOrDefault(""),
-                            )
+                // Key on requestId so a second consecutive challenge rebuilds
+                // the AndroidView instead of keeping the destroyed WebView
+                // orphaned in the hierarchy (M8).
+                key(requestId) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            WebView(context).apply {
+                                webView = this
+                                browserUserAgent = chooseBrowserChallengeUserAgent(
+                                    currentWebViewUserAgent = settings.userAgentString,
+                                    defaultWebViewUserAgent = runCatching {
+                                        WebSettings.getDefaultUserAgent(context)
+                                    }.getOrDefault(""),
+                                )
 
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.databaseEnabled = true
-                            settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.databaseEnabled = true
+                                settings.cacheMode = WebSettings.LOAD_NO_CACHE
 
-                            // Preserve the real System WebView identity. Mobile
-                            // rendering is controlled by viewport/layout instead.
-                            settings.useWideViewPort = false
-                            settings.loadWithOverviewMode = false
-                            settings.setSupportZoom(true)
-                            settings.builtInZoomControls = true
-                            settings.displayZoomControls = false
-                            settings.textZoom = 100
+                                // Preserve the real System WebView identity. Mobile
+                                // rendering is controlled by viewport/layout instead.
+                                settings.useWideViewPort = false
+                                settings.loadWithOverviewMode = false
+                                settings.setSupportZoom(true)
+                                settings.builtInZoomControls = true
+                                settings.displayZoomControls = false
+                                settings.textZoom = 100
 
-                            cookieManager.setAcceptThirdPartyCookies(this, true)
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView,
-                                    request: WebResourceRequest,
-                                ): Boolean {
-                                    if (
-                                        !shouldBlockBrowserChallengeNavigation(
-                                            session = session,
-                                            url = request.url.toString(),
-                                            isForMainFrame = request.isForMainFrame,
-                                        )
-                                    ) {
-                                        return false
+                                cookieManager.setAcceptThirdPartyCookies(this, true)
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                    ): Boolean {
+                                        if (
+                                            !shouldBlockBrowserChallengeNavigation(
+                                                session = session,
+                                                url = request.url.toString(),
+                                                isForMainFrame = request.isForMainFrame,
+                                            )
+                                        ) {
+                                            return false
+                                        }
+                                        onCancel()
+                                        return true
                                     }
-                                    onCancel()
-                                    return true
-                                }
 
-                                override fun onPageStarted(
-                                    view: WebView,
-                                    url: String?,
-                                    favicon: Bitmap?,
-                                ) {
-                                    loading = true
-                                    pageError = null
-                                }
+                                    override fun onPageStarted(
+                                        view: WebView,
+                                        url: String?,
+                                        favicon: Bitmap?,
+                                    ) {
+                                        loading = true
+                                        pageError = null
+                                    }
 
-                                override fun onReceivedError(
-                                    view: WebView,
-                                    request: WebResourceRequest,
-                                    error: WebResourceError,
-                                ) {
-                                    if (
-                                        shouldShowBrowserChallengeLoadError(
-                                            session = session,
-                                            url = request.url.toString(),
-                                            isForMainFrame = request.isForMainFrame,
-                                        )
+                                    override fun onReceivedError(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                        error: WebResourceError,
+                                    ) {
+                                        if (
+                                            shouldShowBrowserChallengeLoadError(
+                                                session = session,
+                                                url = request.url.toString(),
+                                                isForMainFrame = request.isForMainFrame,
+                                            )
+                                        ) {
+                                            loading = false
+                                            pageError = error.description
+                                                ?.toString()
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?: "Не удалось открыть страницу проверки"
+                                        }
+                                    }
+
+                                    override fun onPageCommitVisible(
+                                        view: WebView,
+                                        url: String?,
+                                    ) {
+                                        if (
+                                            session.isTrustedBrowserNavigation(
+                                                url.orEmpty()
+                                            )
+                                        ) {
+                                            enforceMobileViewport(view)
+                                        }
+                                    }
+
+                                    override fun onPageFinished(
+                                        view: WebView,
+                                        url: String?,
                                     ) {
                                         loading = false
-                                        pageError = error.description
-                                            ?.toString()
-                                            ?.takeIf { it.isNotBlank() }
-                                            ?: "Не удалось открыть страницу проверки"
-                                    }
-                                }
-
-                                override fun onPageCommitVisible(
-                                    view: WebView,
-                                    url: String?,
-                                ) {
-                                    if (
-                                        session.isTrustedBrowserNavigation(
-                                            url.orEmpty()
-                                        )
-                                    ) {
+                                        val currentUrl = url.orEmpty()
+                                        if (!session.isTrustedBrowserNavigation(currentUrl)) {
+                                            return
+                                        }
                                         enforceMobileViewport(view)
+                                        probe(view)
                                     }
                                 }
 
-                                override fun onPageFinished(
-                                    view: WebView,
-                                    url: String?,
-                                ) {
-                                    loading = false
-                                    val currentUrl = url.orEmpty()
-                                    if (!session.isTrustedBrowserNavigation(currentUrl)) {
-                                        return
-                                    }
-                                    enforceMobileViewport(view)
-                                    probe(view)
-                                }
+                                loadUrl(
+                                    targetUrl
+                                        .takeIf(session::isTrustedBrowserNavigation)
+                                        ?: session.defaultChallengeUrl
+                                )
                             }
-
-                            loadUrl(
-                                targetUrl
-                                    .takeIf(session::isTrustedBrowserNavigation)
-                                    ?: session.defaultChallengeUrl
-                            )
-                        }
-                    },
-                )
+                        },
+                    )
+                }
 
                 pageError?.let { message ->
                     Surface(

@@ -15,6 +15,7 @@ import com.example.data.narration.TextListeningProgressRepository
 import com.example.data.textbook.TextLibraryRepository
 import com.example.data.settings.HomePopularDefaultPeriod
 import com.example.data.settings.PlayerSettingsStore
+import com.example.data.settings.SourceAvailabilityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -96,9 +97,14 @@ class HomeViewModel @Inject internal constructor(
     private val settingsStore: PlayerSettingsStore,
     private val textBooks: TextLibraryRepository,
     private val listeningProgress: TextListeningProgressRepository,
+    sourceAvailabilityStore: SourceAvailabilityStore,
     application: Application,
 ) : ViewModel() {
-    private val discoveryRepository = AudiobookRepository()
+    // Discovery must honor the user's enabled-source set (M4): without the
+    // availability store, homeKnigavuhe() would keep showing disabled sources.
+    private val discoveryRepository = AudiobookRepository(
+        sourceAvailabilityStore = sourceAvailabilityStore,
+    )
     private val discoveryCache = HomeDiscoveryCacheStore(application.applicationContext)
     private val initialSettings = settingsStore.state.value
     private var appliedDefaultPopularPeriod = initialSettings.homePopularDefaultPeriod

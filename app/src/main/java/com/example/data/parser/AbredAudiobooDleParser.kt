@@ -10,6 +10,7 @@ import com.example.data.model.PersonDto
 import com.example.data.model.SourceVariantDto
 import java.io.IOException
 import java.net.URI
+import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -17,6 +18,13 @@ import org.jsoup.nodes.Element
 /** Parser for the real current DataLife Engine markup used by audioboo.org. */
 internal object AbredAudiobooDleParser {
     private val bookPathRegex = Regex("^/([^/?#]+/\\d+[^/?#]*\\.html)$", RegexOption.IGNORE_CASE)
+    private val sluhPlayerRegex = Regex("""(?:data-src|src)\s*=\s*["']/sluh/([^"'\s?#&]+)["']""")
+    private val sluhTokenShape = Regex("^[0-9A-Za-z.]+$")
+    // Version is interpolated into /sluh/<token>/audio/<index>/<version>, so it
+    // must stay a single safe path segment: alphanumeric start, no slashes or
+    // traversal, bounded length. Observed values are hashes like
+    // "cd758ce0233e362bcd7f" and short tags like "v1".
+    private val sluhVersionShape = Regex("^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$")
     private val previewMarkers = listOf(
         "ознакомительный фрагмент",
         "фрагмент аудиокниги",
@@ -97,11 +105,67 @@ internal object AbredAudiobooDleParser {
         return result
     }
 
+    /**
+     * The site moved audio delivery to a short-lived token player at
+     * /sluh/<token>. Book pages embed it lazily as an iframe whose data-src
+     * carries the token; a null result means the page still uses the legacy
+     * engine/go.php or PlayerJS layout.
+     */
+    fun sluhPlayerToken(rawHtml: String): String? {
+        val token = sluhPlayerRegex.find(rawHtml)?.groupValues?.getOrNull(1) ?: return null
+        return token.takeIf { sluhTokenShape.matches(it) }
+    }
+
+    /**
+     * The player page resolves <playerBaseUrl>/manifest, which lists tracks
+     * with optional direct mirror links (online/archive.org). When peer relay
+     * is enabled and a track has no mirror, audio is served from
+     * <playerBaseUrl>/audio/<trackIndex>/<version>, exactly like the site's
+     * PlayerJS widget. Track durations are seconds and may be null.
+     */
+    fun parseSluhChapters(
+        rawManifest: String,
+        playerBaseUrl: String,
+        bookId: String,
+    ): List<ChapterDto> {
+        val manifest = runCatching { JSONObject(rawManifest) }.getOrNull() ?: return emptyList()
+        val version = (manifest.opt("version") as? String).orEmpty().trim()
+            .takeIf { sluhVersionShape.matches(it) }.orEmpty()
+        val peerRelay = manifest.optBoolean("p2p")
+        val tracks = manifest.optJSONArray("tracks") ?: return emptyList()
+        val result = mutableListOf<ChapterDto>()
+        for (index in 0 until tracks.length()) {
+            val track = tracks.optJSONObject(index) ?: continue
+            val directMirror = track.optJSONArray("direct")
+                ?.let { mirrors ->
+                    (0 until mirrors.length()).mapNotNull { mirrorIndex ->
+                        (mirrors.opt(mirrorIndex) as? String)?.trim()?.takeIf(String::isNotBlank)
+                    }.firstOrNull()
+                }
+                .orEmpty()
+            val streamUrl = when {
+                directMirror.isNotBlank() && ApiClient.externalHttpUrl(directMirror) != null -> directMirror
+                peerRelay && version.isNotBlank() -> "$playerBaseUrl/audio/$index/$version"
+                else -> continue
+            }
+            val name = clean((track.opt("name") as? String).orEmpty())
+            result += ChapterDto(
+                id = "$bookId:chapter:${index + 1}",
+                position = index,
+                title = name.ifBlank { "Часть ${index + 1}" },
+                durationSeconds = track.optLong("duration").coerceAtLeast(0L),
+                streamUrl = streamUrl,
+            )
+        }
+        return result
+    }
+
     fun parseBook(
         rawHtml: String,
         pageUrl: String,
         bookId: String,
         externalPath: String,
+        sluhChapters: List<ChapterDto> = emptyList(),
     ): BookDetailDto {
         val document = Jsoup.parse(rawHtml, pageUrl)
         val title = firstNonBlank(
@@ -185,7 +249,8 @@ internal object AbredAudiobooDleParser {
         val bodyText = clean(document.text()).lowercase()
         if (previewMarkers.any(bodyText::contains)) throw PreviewOnlyAudiobooBook(metadata)
 
-        val chapters = mediaChapters(document, pageUrl, bookId)
+        val chapters = if (sluhChapters.isNotEmpty()) sluhChapters
+        else mediaChapters(document, pageUrl, bookId)
         if (chapters.isEmpty()) throw IOException("Audioboo не вернул аудиофайлы для этой книги")
         val totalDuration = if (duration > 0) duration else chapters.sumOf { it.durationSeconds }
         val variant = SourceVariantDto(

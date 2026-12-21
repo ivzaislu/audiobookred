@@ -51,8 +51,10 @@ internal object AbredKnigavuheHtmlParser {
         val document = Jsoup.parse(rawHtml, pageUrl)
         val result = mutableListOf<LiveCatalogItemDto>()
         val seen = linkedSetOf<String>()
-        for (card in document.select("div.bookkitem")) {
-            if (card.selectFirst(".bookkitem_litres_icon") != null) continue
+        // The site renamed list card classes from `bookkitem*` to `bookitem*`;
+        // keep both so previously cached HTML keeps parsing too.
+        for (card in document.select("div.bookkitem, div.bookitem")) {
+            if (card.selectFirst(".bookkitem_litres_icon, .bookitem_litres_icon") != null) continue
             val item = parseCard(card, pageUrl) ?: continue
             if (seen.add(item.externalId)) result += item
         }
@@ -179,7 +181,7 @@ internal object AbredKnigavuheHtmlParser {
     fun isPaidPage(rawHtml: String, pageUrl: String): Boolean {
         if (pageUrl.contains("/paid/book/", ignoreCase = true)) return true
         val document = Jsoup.parse(rawHtml, pageUrl)
-        return document.selectFirst(".bookkitem_litres_icon") != null &&
+        return document.selectFirst(".bookkitem_litres_icon, .bookitem_litres_icon") != null &&
             document.selectFirst("script:containsData(BookPlayer)") == null
     }
 
@@ -204,14 +206,21 @@ internal object AbredKnigavuheHtmlParser {
     }
 
     private fun parseCard(card: Element, pageUrl: String): LiveCatalogItemDto? {
-        val link = card.selectFirst("a.bookkitem_name[href], a.bookkitem_cover[href]") ?: return null
+        val link = card.selectFirst(
+            "a.bookkitem_name[href], a.bookkitem_cover[href], a.bookitem_name[href], a.bookitem_cover[href]",
+        ) ?: return null
         val externalUrl = link.absUrl("href").ifBlank { absoluteUrl(pageUrl, link.attr("href")) }
         if (externalUrl.contains("/paid/", ignoreCase = true) || isPartnerUrl(externalUrl)) return null
         val externalId = bookExternalId(externalUrl)
         if (externalId.isBlank()) return null
-        val title = clean(card.selectFirst("a.bookkitem_name")?.text().orEmpty())
+        val title = clean(card.selectFirst("a.bookkitem_name, a.bookitem_name")?.text().orEmpty())
         if (title.isBlank()) return null
-        val authors = namedLinks(card.select("span.bookkitem_author a[href^='/author/'], a[href^='/author/']"), "author")
+        val authors = namedLinks(
+            card.select(
+                "span.bookkitem_author a[href^='/author/'], span.bookitem_author a[href^='/author/'], a[href^='/author/']"
+            ),
+            "author",
+        )
             .map { it.second }.distinct().take(5)
         val readers = namedLinks(card.select("a[href^='/reader/']"), "reader").map { it.second }.distinct().take(8)
         val genres = namedLinks(card.select("a[href^='/genre/']"), "genre").map { it.second }.distinct().take(8)
@@ -220,9 +229,9 @@ internal object AbredKnigavuheHtmlParser {
         val seriesExternalId = seriesLink?.let {
             seriesExternalId(it.absUrl("href").ifBlank { it.attr("href") })
         }.orEmpty()
-        val seriesPosition = clean(card.selectFirst("span.bookkitem_serie_index")?.text().orEmpty())
+        val seriesPosition = clean(card.selectFirst("span.bookkitem_serie_index, span.bookitem_serie_index")?.text().orEmpty())
             .trim('.').toIntOrNull() ?: inferSeriesPosition(title, seriesName)
-        val cover = card.selectFirst("img.bookkitem_cover_img")?.let { imageUrl(it, pageUrl) }.orEmpty()
+        val cover = card.selectFirst("img.bookkitem_cover_img, img.bookitem_cover_img")?.let { imageUrl(it, pageUrl) }.orEmpty()
         return LiveCatalogItemDto(
             key = "$KNIGAVUHE_SOURCE:$externalId",
             source = KNIGAVUHE_SOURCE,
@@ -230,7 +239,7 @@ internal object AbredKnigavuheHtmlParser {
             externalUrl = externalUrl,
             title = title.removePrefix(seriesPosition?.let { "$it. " }.orEmpty()),
             coverUrl = cover,
-            durationSeconds = durationValue(card.selectFirst("span.bookkitem_meta_time")?.text().orEmpty()),
+            durationSeconds = durationValue(card.selectFirst("span.bookkitem_meta_time, span.bookitem_meta_time")?.text().orEmpty()),
             authors = authors,
             narrators = readers,
             genres = genres,

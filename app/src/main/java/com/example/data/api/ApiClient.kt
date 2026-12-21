@@ -2,6 +2,7 @@ package com.example.data.api
 
 import com.example.BuildConfig
 import com.example.data.diagnostics.DiagnosticsHttpInterceptor
+import com.example.data.parser.AudiobooCloudflareSession
 import java.io.IOException
 import java.net.InetAddress
 import java.net.URI
@@ -107,6 +108,7 @@ object ApiClient {
             .dns(StandalonePublicDns())
             .addInterceptor(DiagnosticsHttpInterceptor())
             .addInterceptor(standaloneRequestPolicy)
+            .addInterceptor(audiobooCloudflarePolicy)
             .addNetworkInterceptor(standaloneRedirectPolicy)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
@@ -127,6 +129,27 @@ object ApiClient {
         "myaudiobooks" -> mapOf("Referer" to MYAUDIOBOOKS_REFERER)
         "audioknigalife" -> mapOf("Referer" to "https://audiokniga.life/")
         else -> emptyMap()
+    }
+
+    /**
+     * Audioboo serves book pages and the new /sluh/ audio player behind a
+     * Cloudflare challenge. Playback and downloads use plain OkHttp transports
+     * without a cookie jar, so every audioboo.org request must carry the
+     * clearance cookie plus the exact User-Agent captured by the in-app
+     * verification WebView; Cloudflare ties the clearance to both.
+     */
+    private val audiobooCloudflarePolicy = Interceptor { chain ->
+        val request = chain.request()
+        val host = request.url.host.lowercase()
+        if (host != "audioboo.org" && !host.endsWith(".audioboo.org")) {
+            return@Interceptor chain.proceed(request)
+        }
+        val cookie = AudiobooCloudflareSession.cookieHeader()
+        if (cookie.isBlank()) return@Interceptor chain.proceed(request)
+        val builder = request.newBuilder().header("Cookie", cookie)
+        val userAgent = AudiobooCloudflareSession.userAgent().trim()
+        if (userAgent.isNotBlank()) builder.header("User-Agent", userAgent)
+        chain.proceed(builder.build())
     }
 
     /**

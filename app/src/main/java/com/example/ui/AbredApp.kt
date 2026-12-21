@@ -65,14 +65,14 @@ fun AbredApp(
 
     val homeListState = rememberLazyListState()
     val catalogListState = rememberLazyListState()
-    val browseListState = rememberLazyListState()
-    val seriesListState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
     val resetHomeViewport: () -> Unit = { uiScope.launch { homeListState.scrollToItem(0) } }
     val resetCatalogViewport: () -> Unit = { uiScope.launch { catalogListState.scrollToItem(0) } }
-    val resetBrowseViewport: () -> Unit = { uiScope.launch { browseListState.scrollToItem(0) } }
-    val resetSeriesViewport: () -> Unit = { uiScope.launch { seriesListState.scrollToItem(0) } }
+    // Browse/Series scroll state is created per NavEntry (see entryProvider below):
+    // a single shared LazyListState bleeds scroll positions between co-existing
+    // entries (M7). Each fresh entry starts at the top anyway, so the old
+    // reset-before-navigate helpers became unnecessary and are gone.
 
     LaunchedEffect(vm) {
         vm.messages.collect { message -> snackbarHostState.showSnackbar(message) }
@@ -137,14 +137,12 @@ fun AbredApp(
     }
 
     val openBrowseDestination: (BrowseDestinationKind, String, String) -> Unit = { kind, id, name ->
-        resetBrowseViewport()
         appBackStack.add(BrowseDestination(kind = kind, id = id, name = name))
     }
 
     val openOtherSourcesSearch: (String, String, String?) -> Unit = { query, excludedSource, seriesName ->
         val clean = query.trim()
         if (clean.isNotBlank()) {
-            resetBrowseViewport()
             appBackStack.add(
                 BrowseDestination(
                     kind = BrowseDestinationKind.Search,
@@ -158,7 +156,6 @@ fun AbredApp(
     }
 
     val openSourceSeriesDestination: (String, String?) -> Unit = { bookId, provider ->
-        resetSeriesViewport()
         appBackStack.add(SourceSeriesDestination(bookId, provider))
     }
     val openMySeriesDestination: (MySeriesDto) -> Unit = { series ->
@@ -494,6 +491,7 @@ fun AbredApp(
                                 )
                             }
                             is BrowseDestination -> NavEntry(key) {
+                                val listState = rememberLazyListState()
                                 val kind = when (key.kind) {
                                     BrowseDestinationKind.Author -> BrowseKind.Author
                                     BrowseDestinationKind.Narrator -> BrowseKind.Narrator
@@ -511,7 +509,7 @@ fun AbredApp(
                                             seriesName = key.seriesName,
                                         )
                                     ),
-                                    listState = browseListState,
+                                    listState = listState,
                                     onBack = popAppDestination,
                                     onBook = { id -> openBookDestination(id, false) },
                                     showProgressPercent = settings.showProgressPercent,
@@ -520,9 +518,10 @@ fun AbredApp(
                             // Legacy destinations remain readable so a process restored from an
                             // older saved back stack does not crash. Current UI never creates them.
                             is CanonicalSeriesDestination -> NavEntry(key) {
+                                val listState = rememberLazyListState()
                                 PagingSeriesScreen(
                                     route = SeriesRoute.Canonical(key.seriesId, key.bookId),
-                                    listState = seriesListState,
+                                    listState = listState,
                                     onBack = popAppDestination,
                                     onBook = { id -> openBookDestination(id, false) },
                                     onSearchOtherSources = { name, provider ->
@@ -531,9 +530,10 @@ fun AbredApp(
                                 )
                             }
                             is SourceSeriesDestination -> NavEntry(key) {
+                                val listState = rememberLazyListState()
                                 PagingSeriesScreen(
                                     route = SeriesRoute.Source(key.bookId, key.provider),
-                                    listState = seriesListState,
+                                    listState = listState,
                                     onBack = popAppDestination,
                                     onBook = { id -> openBookDestination(id, false) },
                                     onSearchOtherSources = { name, provider ->
@@ -542,9 +542,10 @@ fun AbredApp(
                                 )
                             }
                             is AudioSeriesDestination -> NavEntry(key) {
+                                val listState = rememberLazyListState()
                                 PagingSeriesScreen(
                                     route = SeriesRoute.Audio(key.seriesId, key.bookId),
-                                    listState = seriesListState,
+                                    listState = listState,
                                     onBack = popAppDestination,
                                     onBook = { id -> openBookDestination(id, false) },
                                     onSearchOtherSources = { name, provider ->

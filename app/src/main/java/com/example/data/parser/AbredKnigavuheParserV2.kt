@@ -359,13 +359,16 @@ internal class AbredKnigavuheParserV2 {
         internal fun seriesPositions(rawHtml: String, pageUrl: String): Map<String, Double> {
             val document = Jsoup.parse(rawHtml, pageUrl)
             val result = linkedMapOf<String, Double>()
-            for (card in document.select("div.bookkitem")) {
-                if (card.selectFirst(".bookkitem_litres_icon") != null) continue
-                val link = card.selectFirst("a.bookkitem_name[href], a.bookkitem_cover[href]") ?: continue
+            // List card classes were renamed from `bookkitem*` to `bookitem*` on the site.
+            for (card in document.select("div.bookkitem, div.bookitem")) {
+                if (card.selectFirst(".bookkitem_litres_icon, .bookitem_litres_icon") != null) continue
+                val link = card.selectFirst(
+                    "a.bookkitem_name[href], a.bookkitem_cover[href], a.bookitem_name[href], a.bookitem_cover[href]",
+                ) ?: continue
                 val externalUrl = link.absUrl("href").ifBlank { runCatching { URI(pageUrl).resolve(link.attr("href")).toString() }.getOrDefault("") }
                 val externalId = bookExternalIdForSeries(externalUrl)
                 if (externalId.isBlank()) continue
-                val position = card.selectFirst("span.bookkitem_serie_index")
+                val position = card.selectFirst("span.bookkitem_serie_index, span.bookitem_serie_index")
                     ?.text()
                     ?.trim()
                     ?.trim('.')

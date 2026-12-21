@@ -14,6 +14,14 @@ internal data class CatalogPhysicalBatch<T>(
     val terminal: Boolean = false,
 )
 
+/**
+ * Number of consecutive empty non-terminal physical batches after which a feed
+ * is treated as exhausted. A single empty batch is a temporary provider failure
+ * and stays retryable; without an explicit EOF signal from parsers, this bound
+ * keeps a permanently empty source from blocking the feed forever.
+ */
+internal const val EMPTY_PAGE_EXHAUST_THRESHOLD = 2
+
 internal data class BufferedCatalogPage<T>(
     val items: List<T>,
     val total: Int,
@@ -28,6 +36,7 @@ internal class CatalogPageBuffer<T> {
     private val items = mutableListOf<T>()
     private var nextPhysicalPage = 1
     private var exhausted = false
+    private var consecutiveEmptyBatches = 0
 
     suspend fun page(
         page: Int,
@@ -46,7 +55,10 @@ internal class CatalogPageBuffer<T> {
             val physicalPage = nextPhysicalPage
             val batch = loadPhysicalPage(physicalPage)
             if (batch.items.isEmpty()) {
-                if (batch.terminal) exhausted = true
+                consecutiveEmptyBatches += 1
+                if (batch.terminal || consecutiveEmptyBatches >= EMPTY_PAGE_EXHAUST_THRESHOLD) {
+                    exhausted = true
+                }
                 // A non-terminal empty batch represents a temporary provider
                 // failure. Do not spin or advance the cursor; a later retry may
                 // load this same physical page successfully.
@@ -54,6 +66,7 @@ internal class CatalogPageBuffer<T> {
             }
 
             items += batch.items
+            consecutiveEmptyBatches = 0
             if (batch.terminal || physicalPage == Int.MAX_VALUE) {
                 exhausted = true
             } else {
@@ -88,6 +101,7 @@ internal class AggregateCatalogPageBuffer<K : Any, T : Any>(
     private data class ProviderState<T : Any>(
         var nextPhysicalPage: Int = 1,
         var exhausted: Boolean = false,
+        var consecutiveEmptyBatches: Int = 0,
         val pending: ArrayDeque<T> = ArrayDeque(),
     )
 
@@ -179,7 +193,8 @@ internal class AggregateCatalogPageBuffer<K : Any, T : Any>(
                     }
 
                     if (batch.items.isEmpty()) {
-                        if (batch.terminal) {
+                        state.consecutiveEmptyBatches += 1
+                        if (batch.terminal || state.consecutiveEmptyBatches >= EMPTY_PAGE_EXHAUST_THRESHOLD) {
                             state.exhausted = true
                         } else {
                             // Retry the same physical page when a later logical page
@@ -191,6 +206,7 @@ internal class AggregateCatalogPageBuffer<K : Any, T : Any>(
                     }
 
                     state.pending.addAll(batch.items)
+                    state.consecutiveEmptyBatches = 0
                     if (batch.terminal || state.nextPhysicalPage == Int.MAX_VALUE) {
                         state.exhausted = true
                     } else {

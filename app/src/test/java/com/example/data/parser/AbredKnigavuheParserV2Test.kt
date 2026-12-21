@@ -172,6 +172,90 @@ class AbredKnigavuheParserV2Test {
     }
 
     @Test
+    fun renamedBookItemClassesKeepCatalogParsing() {
+        // Live knigavuhe.org search markup (December 2026): list card classes
+        // were renamed from `bookkitem*` to `bookitem*`.
+        val html = """
+            <html><body>
+              <div class="bookitem">
+                <a class="bookitem_cover" href="/book/stalker/">
+                  <img class="bookitem_cover_img" src="https://s5.knigavuhe.org/1/covers/39552/1-1.jpg?v=1" alt="Сталкер" />
+                </a>
+                <div class="bookitem_right">
+                  <div class="bookitem_name">
+                    <a href="/book/stalker/" class="bookitem_name"> <span class="highlight_keyword">Сталкер</span></a>
+                    <span class="bookitem_author">
+                      <span class="bookitem_author_label">Автор</span>
+                      <a href="/author/maksim-bukhteev/">Михаил Бухтин</a>
+                    </span>
+                  </div>
+                  <div class="bookitem_genre"><a href="/genre/fantastika/">Фантастика</a></div>
+                  <div class="bookitem_meta">
+                    <div class="bookitem_meta_block">
+                      <span class="bookitem_icon -reader"></span>
+                      <span class="bookitem_meta_label">Чтец</span>
+                      <span class="single_reader"><a class="with_icon" href="/reader/pavel-nagin/">Павел Нагин</a></span>
+                    </div>
+                    <div class="bookitem_meta_block">
+                      <span class="bookitem_icon -time"></span> <span class="bookitem_meta_time">11 часов</span>
+                    </div>
+                    <div class="bookitem_meta_block">
+                      <span class="bookitem_icon -serie"></span>
+                      <span class="bookitem_meta_label">Серия «<a href="/series/marodjor/">Мародёр</a>»</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </body></html>
+        """.trimIndent()
+
+        val item = AbredKnigavuheHtmlParser.parseCatalog(
+            html,
+            "https://knigavuhe.org/search/?q=%D1%81%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80",
+        ).single()
+
+        assertEquals("knigavuhe:stalker", item.key)
+        assertEquals("Сталкер", item.title)
+        assertEquals(listOf("Михаил Бухтин"), item.authors)
+        assertEquals(listOf("Павел Нагин"), item.narrators)
+        assertEquals(listOf("Фантастика"), item.genres)
+        assertEquals(39_600L, item.durationSeconds)
+        assertEquals("https://s5.knigavuhe.org/1/covers/39552/1-1.jpg?v=1", item.coverUrl)
+        assertEquals("Мародёр", item.seriesName)
+        assertEquals("marodjor", item.seriesExternalId)
+    }
+
+    @Test
+    fun renamedBookItemClassesKeepSeriesPositions() {
+        val html = """
+            <html><body>
+              <div class="bookitem">
+                <div class="bookitem_right">
+                  <div class="bookitem_name">
+                    <a href="/book/marodjor-1/" class="bookitem_name"><span class="bookitem_serie_index">1.</span> Мародёр</a>
+                  </div>
+                </div>
+              </div>
+              <div class="bookitem">
+                <div class="bookitem_right">
+                  <div class="bookitem_name">
+                    <a href="/book/karatel/" class="bookitem_name"><span class="bookitem_serie_index">2.</span> Каратель</a>
+                  </div>
+                </div>
+              </div>
+            </body></html>
+        """.trimIndent()
+
+        val positions = AbredKnigavuheParserV2.seriesPositions(
+            html,
+            "https://knigavuhe.org/series/marodjor/",
+        )
+
+        assertEquals(1.0, positions["marodjor-1"] ?: -1.0, 0.0001)
+        assertEquals(2.0, positions["karatel"] ?: -1.0, 0.0001)
+    }
+
+    @Test
     fun singleFullLengthTrackIsNotPreview() {
         val chapters = listOf(
             com.example.data.model.ChapterDto(

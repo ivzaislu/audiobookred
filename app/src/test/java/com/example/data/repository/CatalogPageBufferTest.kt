@@ -98,6 +98,102 @@ class CatalogPageBufferTest {
     }
 
     @Test
+    fun repeatedEmptyBatchesExhaustFeedWithoutExplicitTerminalFlag() = runBlocking {
+        val buffer = CatalogPageBuffer<Int>()
+        val calls = mutableListOf<Int>()
+        suspend fun load(page: Int): CatalogPhysicalBatch<Int> {
+            calls += page
+            return if (page == 1) {
+                CatalogPhysicalBatch(items = listOf(7))
+            } else {
+                CatalogPhysicalBatch(items = emptyList())
+            }
+        }
+
+        // First page loads normally; the feed is not yet known to be exhausted.
+        assertEquals(listOf(7), buffer.page(1, 1) { physicalPage -> load(physicalPage) }.items)
+
+        // A single empty non-terminal batch is a temporary provider failure:
+        // the logical page stays empty and the physical cursor does not advance.
+        val transient = buffer.page(2, 1) { physicalPage -> load(physicalPage) }
+        assertTrue(transient.items.isEmpty())
+        assertEquals(0, transient.total)
+
+        // The same page is retried; the second consecutive empty batch crosses
+        // the exhaust threshold, so the feed ends with a stable total.
+        val exhausted = buffer.page(2, 1) { physicalPage -> load(physicalPage) }
+        assertTrue(exhausted.items.isEmpty())
+        assertEquals(1, exhausted.total)
+
+        // Exhaustion is sticky: no further provider calls are made.
+        val afterExhaustion = buffer.page(2, 1) { physicalPage -> load(physicalPage) }
+        assertTrue(afterExhaustion.items.isEmpty())
+        assertEquals(1, afterExhaustion.total)
+        assertEquals(listOf(1, 2, 2), calls)
+    }
+
+    @Test
+    fun aggregateProviderExhaustsAfterRepeatedEmptyBatches() = runBlocking {
+        val buffer = AggregateCatalogPageBuffer<String, String>(
+            providers = listOf("a"),
+            pageSize = 1,
+        )
+        val calls = mutableListOf<Pair<String, Int>>()
+        var emptyAttempts = 0
+
+        suspend fun load(provider: String, page: Int): CatalogPhysicalBatch<String> {
+            calls += provider to page
+            return if (page == 1) {
+                CatalogPhysicalBatch(listOf("a1"))
+            } else {
+                emptyAttempts += 1
+                if (emptyAttempts == 1) {
+                    error("temporary provider failure")
+                }
+                CatalogPhysicalBatch(items = emptyList())
+            }
+        }
+
+        assertEquals(
+            listOf("a1"),
+            buffer.page(1) { provider, physicalPage -> load(provider, physicalPage) }.items,
+        )
+
+        // A hard provider failure surfaces as a retryable error, never as
+        // end-of-catalog, and keeps the physical cursor in place.
+        try {
+            buffer.page(2) { provider, physicalPage -> load(provider, physicalPage) }
+            fail("Expected provider failure")
+        } catch (error: IllegalStateException) {
+            assertEquals("temporary provider failure", error.message)
+        }
+
+        // A single empty non-terminal batch is still only a temporary failure.
+        try {
+            buffer.page(2) { provider, physicalPage -> load(provider, physicalPage) }
+            fail("Expected retryable empty batch")
+        } catch (error: IllegalStateException) {
+            // Generic "sources temporarily unavailable" style failure is fine
+            // here; what matters is that the feed is not declared exhausted.
+        }
+
+        // The second consecutive empty batch exhausts the only provider: the
+        // logical page comes back empty with a stable total instead of an error.
+        val exhausted = buffer.page(2) { provider, physicalPage -> load(provider, physicalPage) }
+        assertTrue(exhausted.items.isEmpty())
+        assertEquals(1, exhausted.total)
+
+        // Exhaustion is sticky: the known total is cached, no further loads.
+        val afterExhaustion = buffer.page(2) { provider, physicalPage -> load(provider, physicalPage) }
+        assertTrue(afterExhaustion.items.isEmpty())
+        assertEquals(1, afterExhaustion.total)
+        assertEquals(
+            listOf("a" to 1, "a" to 2, "a" to 2, "a" to 2),
+            calls,
+        )
+    }
+
+    @Test
     fun aggregateAllProviderFailureIsRetryableInsteadOfLookingLikeEndOfCatalog() = runBlocking {
         val buffer = AggregateCatalogPageBuffer<String, String>(
             providers = listOf("a"),

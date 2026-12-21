@@ -22,3 +22,6 @@ local.properties
 # Logs / OS
 *.log
 .DS_Store
+
+# Agent local files
+.opencode/

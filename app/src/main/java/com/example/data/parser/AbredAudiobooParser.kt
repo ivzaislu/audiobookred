@@ -6,6 +6,7 @@ import com.example.data.api.ApiClient
 import com.example.data.model.AudioSeriesBriefDto
 import com.example.data.model.BookCardDto
 import com.example.data.model.BookDetailDto
+import com.example.data.model.ChapterDto
 import com.example.data.model.GenreDto
 import com.example.data.model.LiveCatalogItemDto
 import com.example.data.model.PersonDto
@@ -133,7 +134,8 @@ internal class AbredAudiobooParser(context: Context) {
         val externalPath = parsed.second
         val url = AbredAudiobooDleParser.bookUrl(externalPath)
         val html = unwrapEngineGoLinks(fetchText(url))
-        val detail = AbredAudiobooDleParser.parseBook(html, url, bookId, externalPath)
+        val sluhChapters = sluhPlayerChapters(html, bookId)
+        val detail = AbredAudiobooDleParser.parseBook(html, url, bookId, externalPath, sluhChapters)
         synchronized(cache) { cache[bookId] = CacheEntry(monotonicMs(), detail, html) }
         return detail
     }
@@ -142,6 +144,28 @@ internal class AbredAudiobooParser(context: Context) {
         val parsed = parseLiveBookKey(bookId) ?: return false
         val requested = provider?.trim()?.lowercase().orEmpty()
         return parsed.first == AUDIOBOO_SOURCE && (requested.isBlank() || requested == AUDIOBOO_SOURCE)
+    }
+
+    /**
+     * Current Audioboo pages hide audio behind a lazy /sluh/<token> player.
+     * The token is short-lived, so it is read from every freshly fetched page
+     * and resolved through the player manifest. Manifest problems fall back to
+     * the legacy markup scan; challenge/rate-limit failures keep propagating
+     * so the UI can offer verification or a retry cooldown.
+     */
+    private suspend fun sluhPlayerChapters(html: String, bookId: String): List<ChapterDto> {
+        val token = AbredAudiobooDleParser.sluhPlayerToken(html) ?: return emptyList()
+        val playerBaseUrl = "$AUDIOBOO_BASE_URL/sluh/$token"
+        return try {
+            val manifest = fetchText("$playerBaseUrl/manifest")
+            AbredAudiobooDleParser.parseSluhChapters(manifest, playerBaseUrl, bookId)
+        } catch (e: AudiobooCloudflareRequiredException) {
+            throw e
+        } catch (e: AudiobooRateLimitedException) {
+            throw e
+        } catch (_: IOException) {
+            emptyList()
+        }
     }
 
     suspend fun sourceSeries(

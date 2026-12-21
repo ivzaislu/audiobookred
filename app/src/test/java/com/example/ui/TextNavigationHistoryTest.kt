@@ -21,6 +21,16 @@ class TextNavigationHistoryTest {
         assertEquals(listOf(TopLevelDestination.Library, book, cycle), history)
     }
 
+    @Test fun authorDestinationDeduplicatesBySourceAndName() {
+        val author = TextAuthorDestination("knigavuhe", "Толстой")
+        val history = mutableListOf<NavKey>(TopLevelDestination.Catalog, author)
+        history.openOrReturnTo(TextAuthorDestination("knigavuhe", "Толстой"))
+        assertEquals(listOf(TopLevelDestination.Catalog, author), history)
+        assertSame(author, history.last())
+        history.openOrReturnTo(TextAuthorDestination("chitalka", "Толстой"))
+        assertEquals(3, history.size)
+    }
+
     @Test fun audioPositionCanReturnToAnExistingReaderAndLegacyDuplicateEntriesAreCollapsed() {
         val reader = TextReaderDestination("one")
         val history = mutableListOf<NavKey>(TopLevelDestination.Library, reader, TextBookDestination("one"),

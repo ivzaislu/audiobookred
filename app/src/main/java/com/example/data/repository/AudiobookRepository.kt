@@ -67,21 +67,16 @@ class AudiobookRepository(
 
         val buffered = if (selectedSource != null) {
             catalogBuffer("source:$selectedSource").page(safePage, safeLimit) { physicalPage ->
-                val items = liveCatalogForSource(selectedSource, physicalPage)
-                CatalogPhysicalBatch(
-                    items = items,
-                    terminal = items.isEmpty(),
-                )
+                // No explicit EOF signal exists in the parser contract, so the
+                // buffer decides exhaustion from repeated empty batches instead
+                // of treating a single empty page as permanent end-of-catalog.
+                CatalogPhysicalBatch(items = liveCatalogForSource(selectedSource, physicalPage))
             }
         } else {
             val local = localParser()
             val sources = local.sources.filter(::sourceEnabled)
             aggregateCatalogBuffer(sources, safeLimit).page(safePage) { sourceCode, physicalPage ->
-                val items = local.catalog(sourceCode, physicalPage)
-                CatalogPhysicalBatch(
-                    items = items,
-                    terminal = items.isEmpty(),
-                )
+                CatalogPhysicalBatch(items = local.catalog(sourceCode, physicalPage))
             }
         }
 
@@ -133,14 +128,21 @@ class AudiobookRepository(
 
         val cacheKey = searchCacheKey(normalizedQuery, selectedSource, excluded, seriesName)
         val allItems = cachedSearch(cacheKey) ?: run {
-            val loaded = if (selectedSource != null) {
-                if (selectedSource == excluded) emptyList()
+            if (selectedSource != null) {
+                val loaded = if (selectedSource == excluded) emptyList()
                 else liveSearchForSource(normalizedQuery, selectedSource)
+                storeSearch(cacheKey, loaded)
+                loaded
             } else {
-                aggregateSearch(normalizedQuery, excluded, seriesName)
+                val aggregate = aggregateSearch(normalizedQuery, excluded, seriesName)
+                // A degraded aggregate (some provider failed) is shown, but never
+                // cached: pinning a truncated result would hide the missing
+                // providers for the whole cache TTL instead of retrying them.
+                if (!aggregate.degraded) {
+                    storeSearch(cacheKey, aggregate.items)
+                }
+                aggregate.items
             }
-            storeSearch(cacheKey, loaded)
-            loaded
         }
         val offset = (safePage.toLong() - 1L) * safeLimit.toLong()
         val pageItems = if (offset >= allItems.size.toLong() || offset > Int.MAX_VALUE) {
@@ -376,33 +378,39 @@ class AudiobookRepository(
         }
     }
 
-    /** One broken provider must not erase healthy providers from an aggregate page/search. */
-    private suspend fun <T> providerOrNull(block: suspend () -> T): T? = try {
-        block()
-    } catch (error: CancellationException) {
-        throw error
-    } catch (_: Exception) {
-        null
-    }
+    private data class AggregateSearchResult(
+        val items: List<LiveCatalogItemDto>,
+        val degraded: Boolean,
+    )
 
     private suspend fun aggregateSearch(
         query: String,
         excludeSource: String? = null,
         seriesName: String? = null,
-    ): List<LiveCatalogItemDto> {
+    ): AggregateSearchResult {
         val local = localParser()
         val sourceCodes = local.sources
             .filter(::sourceEnabled)
             .filterNot { it == excludeSource }
+        val degraded = java.util.concurrent.atomic.AtomicBoolean(false)
         val rows = boundedProviderMap(
             values = sourceCodes,
             limiter = AGGREGATE_SEARCH_LIMITER,
         ) { source ->
-            providerOrNull { local.search(source, query) }.orEmpty()
+            try {
+                local.search(source, query)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // One broken provider must not erase healthy providers from an
+                // aggregate search, but the degraded result must not be cached.
+                degraded.set(true)
+                emptyList()
+            }
         }
         val interleaved = interleaveAll(rows)
         val targetSeries = normalizeSearchValue(seriesName.orEmpty())
-        return if (targetSeries.isBlank()) {
+        val result = if (targetSeries.isBlank()) {
             interleaved
         } else {
             interleaved.sortedBy { item ->
@@ -414,6 +422,7 @@ class AudiobookRepository(
                 }
             }
         }
+        return AggregateSearchResult(items = result, degraded = degraded.get())
     }
 
     private suspend fun localBook(id: String, source: String? = null): BookDetailDto {

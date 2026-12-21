@@ -15,9 +15,13 @@ import java.io.IOException
 import java.net.URI
 import java.net.URLEncoder
 import java.util.LinkedHashMap
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.FormBody
+import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
 import org.jsoup.Jsoup
@@ -36,10 +40,38 @@ internal class UnavailableMyAudiobooksBook(
 internal fun isMyAudiobooksSeriesHttp404(error: Throwable): Boolean =
     error is IOException && error.message.orEmpty().startsWith("MY-AUDIOBOOKS HTTP 404 for ")
 
+/**
+ * The gate's `bgate` cookie is host-only and lives about a day, so a small
+ * in-memory jar per parser instance is enough: it is picked up automatically
+ * on every my-audiobooks.org request and dropped on expiry. A process restart
+ * simply re-solves the gate on the next gated response.
+ */
+private class MyAudiobooksCookieJar : CookieJar {
+    private val lock = Any()
+    private var cookie: Cookie? = null
+
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        val fresh = cookies.firstOrNull {
+            it.name == "bgate" && it.matches(url) && it.expiresAt > System.currentTimeMillis()
+        } ?: return
+        synchronized(lock) { cookie = fresh }
+    }
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(lock) {
+        val current = cookie ?: return emptyList()
+        if (current.expiresAt <= System.currentTimeMillis()) {
+            cookie = null
+            return emptyList()
+        }
+        if (current.matches(url)) listOf(current) else emptyList()
+    }
+}
+
 /** Standalone parser for the current DataLife Engine markup on my-audiobooks.com. */
 internal class AbredMyAudiobooksParser {
     private val http = ApiClient.createHttpClient()
         .newBuilder()
+        .cookieJar(MyAudiobooksCookieJar())
         // ApiClient carries Baza-Knig defaults for redirectto.cc because that
         // provider first introduced this CDN. MY-AUDIOBOOKS uses the same CDN
         // with its own Origin/Referer, confirmed by the supplied browser HAR.
@@ -300,9 +332,40 @@ internal class AbredMyAudiobooksParser {
             .header("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.7")
             .header("Referer", "$MYAUDIOBOOKS_BASE_URL/")
         if (body != null) builder.post(body)
-        http.newCall(builder.build()).execute().use { response ->
+        val request = builder.build()
+        val html = http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("MY-AUDIOBOOKS HTTP ${response.code} for $url")
             response.body?.string() ?: throw IOException("MY-AUDIOBOOKS returned an empty response for $url")
+        }
+        if (!AbredMyAudiobooksGate.isGatePage(html)) return@withContext html
+
+        // The site redirects unauthenticated page loads to the /__bgate page.
+        // Solve its challenge once (the cookie jar then carries the clearance
+        // cookie) and replay the original request a single time.
+        solveGate(html)
+        val retried = http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("MY-AUDIOBOOKS HTTP ${response.code} for $url")
+            response.body?.string() ?: throw IOException("MY-AUDIOBOOKS returned an empty response for $url")
+        }
+        if (AbredMyAudiobooksGate.isGatePage(retried)) {
+            throw IOException("MY-AUDIOBOOKS verification gate did not clear for $url")
+        }
+        retried
+    }
+
+    private fun solveGate(html: String) {
+        val key = AbredMyAudiobooksGate.challengeKey(html)
+            ?: throw IOException("MY-AUDIOBOOKS verification gate carries no readable challenge")
+        synchronized(gateLock) {
+            val request = Request.Builder()
+                .url("$MYAUDIOBOOKS_BASE_URL/__bgate.gif?k=$key&r=${Random.nextDouble()}")
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "image/*")
+                .header("Referer", "$MYAUDIOBOOKS_BASE_URL/")
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("MY-AUDIOBOOKS verification HTTP ${response.code}")
+            }
         }
     }
 
@@ -322,6 +385,8 @@ internal class AbredMyAudiobooksParser {
             response.body?.string() ?: throw IOException("MY-AUDIOBOOKS returned an empty playlist")
         }
     }
+
+    private val gateLock = Any()
 
     private fun cached(bookId: String): BookDetailDto? = synchronized(detailCache) {
         val row = detailCache[bookId] ?: return@synchronized null
