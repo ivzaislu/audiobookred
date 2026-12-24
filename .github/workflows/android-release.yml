@@ -140,10 +140,11 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_SIGNING_CERT_SHA256: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
+          DIAGNOSTICS_RELAY_URL: ${{ secrets.DIAGNOSTICS_RELAY_URL }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          for name in             ANDROID_KEYSTORE_BASE64             ANDROID_KEYSTORE_PASSWORD             ANDROID_KEY_ALIAS             ANDROID_KEY_PASSWORD             ANDROID_SIGNING_CERT_SHA256
+          for name in             ANDROID_KEYSTORE_BASE64             ANDROID_KEYSTORE_PASSWORD             ANDROID_KEY_ALIAS             ANDROID_KEY_PASSWORD             ANDROID_SIGNING_CERT_SHA256             DIAGNOSTICS_RELAY_URL
           do
             [[ -n "${!name:-}" ]] || {
               echo "::error::Repository secret $name is not configured"
@@ -203,6 +204,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DIAGNOSTICS_RELAY_URL: ${{ secrets.DIAGNOSTICS_RELAY_URL }}
         run: ./gradlew --no-daemon --console=plain assembleRelease
 
       - name: Verify APK and prepare release files
