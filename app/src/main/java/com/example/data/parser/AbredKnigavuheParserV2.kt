@@ -382,7 +382,9 @@ internal class AbredKnigavuheParserV2 {
 
         internal fun seriesDeclaredCount(rawHtml: String, pageUrl: String): Int {
             val heading = Jsoup.parse(rawHtml, pageUrl).selectFirst("h1")?.text().orEmpty()
-            val raw = Regex("(\\d[\\d\\s]*)\\s+книг(?:а|и)?\\b", RegexOption.IGNORE_CASE)
+            // NOTE: `\b` after Cyrillic never matches in java.util.regex (default \w
+            // is ASCII-only), so word end is a negative lookahead instead.
+            val raw = Regex("(\\d[\\d\\s]*)\\s+книг(?:а|и)?(?![а-яё])", RegexOption.IGNORE_CASE)
                 .find(heading)
                 ?.groupValues
                 ?.getOrNull(1)

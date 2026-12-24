@@ -51,6 +51,7 @@ internal fun sourceFaviconRes(code: String): Int? = when (code) {
     "bazaknig" -> R.drawable.source_favicon_bazaknig
     "myaudiobooks" -> R.drawable.source_favicon_myaudiobooks
     "audioknigalife" -> R.drawable.source_favicon_audioknigalife
+    "audioknigaone" -> R.drawable.source_favicon_audioknigaone
     "rutracker" -> R.drawable.source_favicon_rutracker
     "fantasy_worlds" -> R.drawable.source_favicon_fantasy_worlds
     else -> null

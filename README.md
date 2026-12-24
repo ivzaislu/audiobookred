@@ -6,10 +6,13 @@
 
 Аудиокниги • Электронные книги • Читалка • RuVoice • Локальное скачивание
 
+[![Release](https://img.shields.io/github/v/release/ivzaislu/audiobookred?label=release&color=orange)](https://github.com/ivzaislu/audiobookred/releases/latest)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack-Compose-4285F4?logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/License-AGPL_v3-blue.svg)
+
+[![Скачать APK](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ivzaislu/audiobookred/releases/latest)
 
 </div>
 
@@ -19,21 +22,27 @@
 
 <table align="center">
   <tr>
-    <td align="center" valign="top"><img src="assets/screenshots/home.jpg" width="220" height="440" alt="Главная"></td>
-    <td align="center" valign="top"><img src="assets/screenshots/catalog.jpg" width="220" height="440" alt="Каталог"></td>
-    <td align="center" valign="top"><img src="assets/screenshots/library.jpg" width="220" height="440" alt="Библиотека"></td>
+    <td align="center" valign="top"><img src="assets/screenshots/home.jpg" width="220" height="461" alt="Главная"><br><sub>Главная: «Продолжить слушать», полки и мини-плеер</sub></td>
+    <td align="center" valign="top"><img src="assets/screenshots/catalog.jpg" width="220" height="461" alt="Каталог"><br><sub>Каталог с лентой выбранного источника</sub></td>
+    <td align="center" valign="top"><img src="assets/screenshots/library.jpg" width="220" height="461" alt="Библиотека"><br><sub>Библиотека с прогрессом чтения и прослушивания</sub></td>
   </tr>
   <tr>
-    <td align="center" valign="top"><img src="assets/screenshots/audiobook-detail.jpg" width="220" height="440" alt="Карточка аудиокниги"></td>
-    <td align="center" valign="top"><img src="assets/screenshots/textbook-detail.jpg" width="220" height="440" alt="Карточка электронной книги"></td>
-    <td align="center" valign="top"><img src="assets/screenshots/reader.jpg" width="220" height="440" alt="Читалка"></td>
+    <td align="center" valign="top"><img src="assets/screenshots/audiobook-detail.jpg" width="220" height="461" alt="Карточка аудиокниги"><br><sub>Карточка аудиокниги: главы, избранное, скачивание</sub></td>
+    <td align="center" valign="top"><img src="assets/screenshots/textbook-detail.jpg" width="220" height="461" alt="Карточка электронной книги"><br><sub>Карточка электронной книги из каталога</sub></td>
+    <td align="center" valign="top"><img src="assets/screenshots/reader.jpg" width="220" height="461" alt="Читалка"><br><sub>Читалка с подсветкой и кнопкой «К озвучке»</sub></td>
   </tr>
   <tr>
-    <td align="center" valign="top"><img src="assets/screenshots/player.jpg" width="220" height="440" alt="Аудиоплеер"></td>
-    <td align="center" valign="top"><img src="assets/screenshots/settings.jpg" width="220" height="440" alt="Настройки"></td>
+    <td align="center" valign="top"><img src="assets/screenshots/player.jpg" width="220" height="461" alt="Аудиоплеер"><br><sub>Аудиоплеер: скорость, таймер, тишина, закладки</sub></td>
+    <td align="center" valign="top"><img src="assets/screenshots/settings.jpg" width="220" height="461" alt="Настройки"><br><sub>Настройки: источники, тема, чтение и озвучка</sub></td>
     <td align="center" valign="top"></td>
   </tr>
 </table>
+
+## Быстрый старт
+
+1. **Установите APK** из [Releases](https://github.com/ivzaislu/audiobookred/releases/latest) — нужен Android 7.0+ и ARM64.
+2. **Откройте «Каталог»** — источники уже включены; свой состав можно выбрать в «Настройки». Для RuTracker понадобятся логин, пароль и TorrServe.
+3. **Слушайте и читайте**: добавляйте книги в библиотеку, скачивайте офлайн и продолжайте с того же места.
 
 ## Возможности
 
@@ -51,7 +60,9 @@
 - 💾 резервное копирование и восстановление пользовательских данных и настроек;
 - 🚗 MediaSession и Android Auto;
 - 🌓 светлая, тёмная и системная темы;
-- 🧲 поддержка RuTracker и TorrServe.
+- 🧲 поддержка RuTracker и TorrServe;
+- 🔁 понятные сообщения об ошибках источника и повтор загрузки;
+- 🩺 диагностика событий плеера и сети: по умолчанию выключена, отчёт можно отправить для разбора затруднений.
 
 ### Электронные книги
 
@@ -63,7 +74,9 @@
 - ✨ подсветка озвучиваемого фрагмента и кнопка «К озвучке»; ручная прокрутка приостанавливает следование за голосом;
 - 🔖 независимые позиции чтения и прослушивания, выделение и копирование текста;
 - 🗂️ книги в Библиотеке, истории, циклах и блоке «Продолжить»;
-- 📁 сохранение загруженных оригиналов в `Download/AudioBookRed/Books` и выбор переноса своего файла при импорте.
+- 📁 сохранение загруженных оригиналов в `Download/AudioBookRed/Books` и выбор переноса своего файла при импорте;
+- 📑 редактор оглавления TXT: переименование глав, добавление, переименование и удаление меток;
+- 📦 перенос текстовых книг между устройствами через ZIP-архив в `Download/AudioBookRed/Backups` с восстановлением при импорте.
 
 При удалении книги из библиотеки удаляются её управляемые копии. Общий архив сохраняется, пока в библиотеке остаются другие книги из него. Сохранённая озвучка остаётся доступной.
 

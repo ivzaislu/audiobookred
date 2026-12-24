@@ -329,7 +329,7 @@ internal object AbredMyAudiobooksHtmlParser {
 
     private fun bookPath(url: String): String? {
         return try {
-            val uri = URI(url)
+            val uri = URI(url.replace(" ", "%20"))
             if (!uri.host.equals("my-audiobooks.com", ignoreCase = true)) {
                 null
             } else {
@@ -342,7 +342,7 @@ internal object AbredMyAudiobooksHtmlParser {
 
     private fun genreExternalId(url: String): String? {
         return try {
-            val uri = URI(url)
+            val uri = URI(url.replace(" ", "%20"))
             if (!uri.host.equals("my-audiobooks.com", ignoreCase = true)) {
                 null
             } else {
@@ -356,7 +356,9 @@ internal object AbredMyAudiobooksHtmlParser {
 
     private fun externalIdFromHref(kind: String, url: String): String? {
         return try {
-            val uri = URI(url)
+            // Источник может печатать href имён с литеральным пробелом; браузеры
+            // кодируют его как %20, а java.net.URI на пробеле бросает исключение.
+            val uri = URI(url.replace(" ", "%20"))
             if (!uri.host.equals("my-audiobooks.com", ignoreCase = true)) {
                 null
             } else {
@@ -404,7 +406,7 @@ internal object AbredMyAudiobooksHtmlParser {
     }
 
     private fun absoluteUrl(base: String, value: String): String = try {
-        URI(base).resolve(value.trim()).toString()
+        URI(base).resolve(value.trim().replace(" ", "%20")).toString()
     } catch (_: Exception) {
         ""
     }

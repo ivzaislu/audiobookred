@@ -28,7 +28,7 @@ internal object DiagnosticPrivacy {
     )
     private val sources = setOf(
         "audiopolka", "uknig", "audioboo", "knigavuhe", "bazaknig", "myaudiobooks",
-        "audioknigalife", "rutracker", "other",
+        "audioknigalife", "audioknigaone", "rutracker", "other",
     )
     private val scalar = Regex("(?:-?[0-9]{1,19}|true|false)")
     private val position = Regex("-?[0-9]{1,10}:-?[0-9]{1,19}")

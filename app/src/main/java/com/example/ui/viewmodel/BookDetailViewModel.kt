@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.api.ApiClient
 import com.example.data.local.DownloadBookEntity
 import com.example.data.model.BookDetailDto
 import com.example.data.model.BookmarkDto
@@ -12,6 +13,7 @@ import com.example.data.parser.PreviewOnlyAudioknigaLifeBook
 import com.example.data.parser.PreviewOnlyBazaKnigBook
 import com.example.data.parser.PreviewOnlyKnigavuheBook
 import com.example.data.parser.PreviewOnlyUknigBook
+import com.example.data.parser.UnavailableAudioknigaOneBook
 import com.example.data.parser.UnavailableMyAudiobooksBook
 import com.example.data.repository.BookDetailRepository
 import com.example.data.repository.BookDetailSnapshot
@@ -45,7 +47,10 @@ internal fun shouldSurfaceBookLoadFailure(
 ): Boolean = previewBook != null || book == null || book.chapters.isEmpty()
 
 internal fun canDownloadBook(book: BookDetailDto?): Boolean =
-    book != null && (book.chapters.isNotEmpty() || canResolveRuTrackerPlayback(book))
+    book != null && (
+        book.chapters.any { !ApiClient.isHlsStreamUrl(it.streamUrl) } ||
+        canResolveRuTrackerPlayback(book)
+    )
 
 data class BookDetailDownloadUiState(
     val bookSourceId: String = "",
@@ -346,25 +351,9 @@ class BookDetailViewModel @Inject constructor(
         }
     }
 
-    private fun previewBook(error: Throwable): BookDetailDto? = when (error) {
-        is PreviewOnlyAudiopolkaBook -> error.previewBook
-        is PreviewOnlyAudioknigaLifeBook -> error.previewBook
-        is PreviewOnlyUknigBook -> error.previewBook
-        is PreviewOnlyAudiobooBook -> error.previewBook
-        is PreviewOnlyKnigavuheBook -> error.previewBook
-        is PreviewOnlyBazaKnigBook -> error.previewBook
-        is UnavailableMyAudiobooksBook -> error.unavailableBook?.copy(
-            selectedBookSourceId = "",
-            sourceVariants = emptyList(),
-            chapters = emptyList(),
-        )
-        else -> null
-    }
+    private fun previewBook(error: Throwable): BookDetailDto? = previewOnlyBook(error)
 
-    private fun previewUnavailableMessage(error: Throwable): String = when (error) {
-        is UnavailableMyAudiobooksBook -> "Аудио недоступно в этом источнике"
-        else -> "Доступен только ознакомительный фрагмент"
-    }
+    private fun previewUnavailableMessage(error: Throwable): String = previewUnavailableMessageFor(error)
 
     private fun BookDetailSnapshot.toUiState(refreshing: Boolean = false): BookDetailUiState = BookDetailUiState(
         book = book,
@@ -377,4 +366,34 @@ class BookDetailViewModel @Inject constructor(
         alternateSearchQuery = null,
         alternateSearchExcludedSource = null,
     )
+}
+
+/**
+ * Books that stay visible with metadata but cannot be played: preview-only fragments
+ * and source books without any audio. Shared with [BookDetailUnavailablePolicyTest].
+ */
+internal fun previewOnlyBook(error: Throwable): BookDetailDto? = when (error) {
+    is PreviewOnlyAudiopolkaBook -> error.previewBook
+    is PreviewOnlyAudioknigaLifeBook -> error.previewBook
+    is PreviewOnlyUknigBook -> error.previewBook
+    is PreviewOnlyAudiobooBook -> error.previewBook
+    is PreviewOnlyKnigavuheBook -> error.previewBook
+    is PreviewOnlyBazaKnigBook -> error.previewBook
+    is UnavailableMyAudiobooksBook -> error.unavailableBook?.copy(
+        selectedBookSourceId = "",
+        sourceVariants = emptyList(),
+        chapters = emptyList(),
+    )
+    is UnavailableAudioknigaOneBook -> error.previewBook.copy(
+        selectedBookSourceId = "",
+        sourceVariants = emptyList(),
+        chapters = emptyList(),
+    )
+    else -> null
+}
+
+internal fun previewUnavailableMessageFor(error: Throwable): String = when (error) {
+    is UnavailableMyAudiobooksBook, is UnavailableAudioknigaOneBook ->
+        "Аудио недоступно в этом источнике"
+    else -> "Доступен только ознакомительный фрагмент"
 }

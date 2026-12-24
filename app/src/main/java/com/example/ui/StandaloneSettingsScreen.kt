@@ -35,12 +35,18 @@ internal fun StandaloneSettingsScreen(
     onExternalServices: () -> Unit,
 ) {
     var showDataSettings by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showDataSettings) { showDataSettings = false }
+    BackHandler(enabled = showDiagnostics) { showDiagnostics = false }
     if (showDataSettings) {
         StandaloneDataSettingsScreen(
             vm = vm,
             onBack = { showDataSettings = false },
         )
+        return
+    }
+    if (showDiagnostics) {
+        PreparedDiagnosticsSettingsScreen(onBack = { showDiagnostics = false })
         return
     }
 
@@ -94,7 +100,7 @@ internal fun StandaloneSettingsScreen(
             }
 
             item { SettingsGroupDivider() }
-            item { SettingsTitle("Каталог и сервисы", compactTop = true) }
+            item { SettingsTitle("Каталог", compactTop = true) }
             item {
                 SettingsCard {
                     StandaloneNavigationRow(
@@ -138,45 +144,45 @@ internal fun StandaloneSettingsScreen(
             item { SettingsGroupDivider() }
             item { SettingsTitle("Интерфейс", compactTop = true) }
             item {
-                ThemeModeSelector(
-                    selected = settings.themeMode,
-                    onSelected = vm::setThemeMode,
-                )
-            }
-            item {
-                StandaloneSwitchCard(
-                    title = "Закреплять нижнюю панель",
-                    subtitle = "Навигация на экранах книг, циклов и подборок",
-                    trailingControl = true,
-                    checked = settings.pinBottomNavigation,
-                    onChecked = vm::setPinBottomNavigation,
-                )
-            }
-
-            item { SettingsGroupDivider() }
-            item { SettingsTitle("О приложении", compactTop = true) }
-            item {
-                AboutAppCard(
-                    onCheckUpdates = { updateHost?.checkForUpdatesManually() },
-                    canCheckUpdates = updateHost != null,
-                )
+                SettingsCard {
+                    ThemeModeSelector(
+                        selected = settings.themeMode,
+                        onSelected = vm::setThemeMode,
+                    )
+                    StandaloneSwitchRow(
+                        title = "Закреплять нижнюю панель",
+                        subtitle = "Навигация на экранах книг, циклов и подборок",
+                        trailingControl = true,
+                        checked = settings.pinBottomNavigation,
+                        onChecked = vm::setPinBottomNavigation,
+                    )
+                }
             }
 
             item { SettingsGroupDivider() }
-            item { SettingsTitle("Диагностика", compactTop = true) }
-            item { DiagnosticsSettingsSection() }
-
-            item { SettingsGroupDivider() }
-            item { SettingsTitle("Сервис", compactTop = true) }
+            item { SettingsTitle("Система", compactTop = true) }
             item {
-                StandaloneActionRow(
-                    title = "Сбросить настройки",
-                    subtitle = "Восстановить исходные параметры. Библиотека и прогресс сохранятся.",
-                    icon = Icons.Default.RestartAlt,
-                    onClick = vm::resetSettings,
-                    destructive = true,
-                    showIcon = false,
-                )
+                SettingsCard {
+                    StandaloneNavigationRow(
+                        title = "Диагностика",
+                        subtitle = "Журнал работы и отчёты",
+                        chevronOpacity = AbredOpacity.Chevron,
+                        icon = Icons.Default.BugReport,
+                        onClick = { showDiagnostics = true },
+                    )
+                    AboutAppCard(
+                        onCheckUpdates = { updateHost?.checkForUpdatesManually() },
+                        canCheckUpdates = updateHost != null,
+                    )
+                    StandaloneActionRow(
+                        title = "Сбросить настройки",
+                        subtitle = "Восстановить исходные параметры. Библиотека и прогресс сохранятся.",
+                        icon = Icons.Default.RestartAlt,
+                        onClick = vm::resetSettings,
+                        destructive = true,
+                        showIcon = false,
+                    )
+                }
             }
 
             item { Spacer(Modifier.height(AbredSpacing.Md)) }

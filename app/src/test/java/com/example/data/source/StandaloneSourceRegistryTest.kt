@@ -9,7 +9,7 @@ class StandaloneSourceRegistryTest {
     @Test
     fun activeSourcesKeepStableCodesAndLabels() {
         assertEquals(
-            listOf("audiopolka", "uknig", "audioboo", "knigavuhe", "bazaknig", "myaudiobooks", "audioknigalife", "rutracker"),
+            listOf("audiopolka", "uknig", "audioboo", "knigavuhe", "bazaknig", "myaudiobooks", "audioknigalife", "audioknigaone", "rutracker"),
             StandaloneSourceRegistry.activeSources.map { it.code },
         )
         assertEquals("Audiopolka", StandaloneSourceRegistry.displayNameOrNull("AUDIOPOLKA"))
@@ -17,6 +17,7 @@ class StandaloneSourceRegistryTest {
         assertEquals("Baza-Knig", StandaloneSourceRegistry.displayNameOrNull("bazaknig"))
         assertEquals("MY-AUDIOBOOKS", StandaloneSourceRegistry.displayNameOrNull("myaudiobooks"))
         assertEquals("Audiokniga.Life", StandaloneSourceRegistry.displayNameOrNull("audioknigalife"))
+        assertEquals("AudioKniga.one", StandaloneSourceRegistry.displayNameOrNull("audioknigaone"))
         assertEquals("RuTracker", StandaloneSourceRegistry.displayNameOrNull("rutracker"))
     }
 
@@ -45,6 +46,8 @@ class StandaloneSourceRegistryTest {
         assertTrue(StandaloneSourceRegistry.supportsSeries("myaudiobooks"))
         assertTrue(StandaloneSourceRegistry.supportsGenres("audioknigalife"))
         assertTrue(StandaloneSourceRegistry.supportsSeries("audioknigalife"))
+        assertTrue(StandaloneSourceRegistry.supportsGenres("audioknigaone"))
+        assertTrue(StandaloneSourceRegistry.supportsSeries("audioknigaone"))
     }
 
     @Test

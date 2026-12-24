@@ -665,9 +665,11 @@ internal object AbredRuTrackerHtmlParser {
                 (it.groupValues[2].toLongOrNull() ?: 0) * 60 +
                 (it.groupValues[3].toLongOrNull() ?: 0)
         }
-        val h = Regex("(\\d+)\\s*(?:ч|час|часа|часов)\\b").find(text)
+        // NOTE: `\b` after Cyrillic never matches in java.util.regex (default \w is
+        // ASCII-only), so word end is a negative lookahead instead.
+        val h = Regex("(\\d+)\\s*(?:ч|час|часа|часов)(?![а-яё])").find(text)
             ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0
-        val m = Regex("(\\d+)\\s*(?:мин|минута|минуты|минут)\\b").find(text)
+        val m = Regex("(\\d+)\\s*(?:мин|минута|минуты|минут)(?![а-яё])").find(text)
             ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0
         return h * 3600 + m * 60
     }

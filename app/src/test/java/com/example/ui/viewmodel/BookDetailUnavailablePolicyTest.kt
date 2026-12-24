@@ -29,6 +29,32 @@ class BookDetailUnavailablePolicyTest {
     }
 
     @Test
+    fun hlsOnlyBooksAreNotDownloadable() {
+        val hlsBook = book(chaptersPresent = true).copy(
+            id = "audioknigaone:26169-voron-belyy-istoriya-zhivyh-suschestv.html",
+            primarySource = "audioknigaone",
+            selectedSource = "audioknigaone",
+            selectedBookSourceId = "live:audioknigaone:26169-voron-belyy-istoriya-zhivyh-suschestv.html",
+            chapters = listOf(
+                com.example.data.model.ChapterDto(
+                    id = "chapter-1",
+                    position = 0,
+                    title = "Part 1",
+                    streamUrl = "https://s3.regru.cloud/26169/01/index.m3u8",
+                ),
+                com.example.data.model.ChapterDto(
+                    id = "chapter-2",
+                    position = 1,
+                    title = "Part 2",
+                    streamUrl = "https://s3.regru.cloud/26169/02/index.m3u8?token=abc",
+                ),
+            ),
+        )
+
+        assertFalse(canDownloadBook(hlsBook))
+    }
+
+    @Test
     fun unavailableMetadataMustBeSurfacedEvenWhenCachedBookExists() {
         val cached = book(chaptersPresent = true)
         val unavailable = book(chaptersPresent = false)

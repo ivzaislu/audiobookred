@@ -31,7 +31,10 @@ internal data class DiagnosticStatus(
     val storageError: Boolean = false,
 )
 
-/** On-device structured diagnostics. Never reads logcat or sends a network request. */
+/**
+ * On-device structured diagnostics. Never reads logcat. Network sending happens
+ * only on explicit user action (send button or consented crash report).
+ */
 internal object AppDiagnostics {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val session = DiagnosticSession(SystemClock::elapsedRealtime)
@@ -52,7 +55,7 @@ internal object AppDiagnostics {
         if (appContext != null) return
         appContext = context.applicationContext
         runCatching {
-            store = DiagnosticLogStore(File(context.noBackupFilesDir, "diagnostics"))
+            store = DiagnosticLogStore(diagnosticsDirectory())
         }.onFailure { _state.value = DiagnosticStatus(storageError = true) }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -131,10 +134,14 @@ internal object AppDiagnostics {
             pending.clear()
         }
         store?.clear()
+        diagnosticsDirectory().let { CrashReportMarker.clear(it) }
         reportDirectory().listFiles()?.forEach { check(it.delete() || !it.exists()) }
         _state.value = _state.value.copy(storageError = false)
         updateStatus()
     }
+
+    private fun diagnosticsDirectory(): File =
+        File(checkNotNull(appContext).noBackupFilesDir, "diagnostics")
 
     /** Returns one explicitly shareable file. Only the report directory is exposed by FileProvider. */
     suspend fun exportReport(crashOnly: Boolean): File = mutex.withLock {
@@ -154,6 +161,44 @@ internal object AppDiagnostics {
         }, Charsets.UTF_8)
         updateStatus()
         report
+    }
+
+    /** Same text as a shared report file, without writing to the cache directory. */
+    suspend fun reportText(includeCrash: Boolean = false): String = mutex.withLock {
+        val files = checkNotNull(store)
+        drainPending()
+        val crash = if (includeCrash) readCrash(files) else null
+        buildString {
+            append(metadata(checkNotNull(appContext))).append('\n')
+            append("Structured events (bounded; no logcat):\n").append(files.logs())
+            if (crash != null) append("\nLast uncaught JVM exception:\n").append(crash)
+        }
+    }
+
+    /** True while an unanswered crash prompt marker exists from the previous run. */
+    fun pendingCrashPrompt(): Boolean = CrashReportMarker.pending(diagnosticsDirectory())
+
+    /**
+     * Consumes the one-shot crash prompt marker (any decision clears it) and,
+     * only on explicit consent, sends the sanitized crash report to the relay.
+     */
+    suspend fun resolveCrashPrompt(send: Boolean): ReportSendOutcome? {
+        if (!CrashReportMarker.consume(diagnosticsDirectory())) return null
+        if (!send) return null
+        return sendCrashReport()
+    }
+
+    /** User-initiated send of the current session report (metadata + logs). */
+    suspend fun sendReport(): ReportSendOutcome {
+        val payload = DiagnosticsReportPayload.build(reportText())
+        return DiagnosticsReportSender.send(payload)
+    }
+
+    /** User-consented send of the saved crash report (sanitized frames only). */
+    suspend fun sendCrashReport(): ReportSendOutcome {
+        val crash = mutex.withLock { readCrash(checkNotNull(store)) }
+        val payload = DiagnosticsReportPayload.build(reportText(), crash)
+        return DiagnosticsReportSender.send(payload)
     }
 
     /** A bounded flush includes pending events before a stop/export without waiting on a worker. */
@@ -207,6 +252,15 @@ internal object AppDiagnostics {
             target.failWrite(output)
             throw failure
         }
+        // Ask once on the next launch whether to send this report; the marker
+        // itself holds no user data (exception class, build identity, time).
+        CrashReportMarker.write(
+            diagnosticsDirectory(),
+            error.javaClass.name,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE.toLong(),
+            System.currentTimeMillis(),
+        )
     }
 
     private fun readCrash(files: DiagnosticLogStore): String? {

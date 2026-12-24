@@ -615,8 +615,11 @@ internal object AbredAudiobooDleParser {
         return hours * 3600 + minutes * 60
     }
 
+    // Источник печатает href имён людей и циклов с литеральным пробелом:
+    // браузеры кодируют его как %20, а java.net.URI на пробеле бросает
+    // исключение и id сущности терялся. Кодируем пробелы заранее.
     private fun absoluteUrl(base: String, raw: String): String {
-        val value = raw.trim()
+        val value = raw.trim().replace(" ", "%20")
         if (value.isBlank()) return ""
         return runCatching { URI(base).resolve(value).toString() }.getOrDefault(value)
     }

@@ -246,6 +246,16 @@ class AudiobookRepository(
         val book = ruTrackerResolution?.book ?: parsedBook
         val torrServeFiles = ruTrackerResolution?.files.orEmpty()
 
+        // Defense in depth: the detail UI hides downloads for HLS-only books,
+        // but a stale manifest or retry path must never store playlist text as
+        // audio bytes.
+        if (key.source != "rutracker") {
+            require(book.chapters.any { !ApiClient.isHlsStreamUrl(it.streamUrl) }) {
+                val sourceLabel = StandaloneSourceRegistry.displayNameOrNull(key.source) ?: key.source
+                "Источник $sourceLabel отдаёт HLS-поток: скачивание недоступно, слушайте онлайн"
+            }
+        }
+
         val files = book.chapters.sortedBy { it.position }.mapIndexed { index, chapter ->
             val torrServeFile = torrServeFiles.getOrNull(index)
             val streamUrl = if (key.source == "rutracker") {

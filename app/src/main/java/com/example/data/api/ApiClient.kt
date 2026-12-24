@@ -128,6 +128,7 @@ object ApiClient {
         "bazaknig" -> mapOf("Referer" to BAZAKNIG_REFERER)
         "myaudiobooks" -> mapOf("Referer" to MYAUDIOBOOKS_REFERER)
         "audioknigalife" -> mapOf("Referer" to "https://audiokniga.life/")
+        "audioknigaone" -> mapOf("Referer" to "https://audiokniga.one/")
         else -> emptyMap()
     }
 
@@ -198,6 +199,18 @@ object ApiClient {
         if (!isSupportedHttpUrl(value)) return null
         if (isDisallowedStandaloneTarget(value)) return null
         return value
+    }
+
+    /**
+     * HLS playlist URLs (`.m3u8`) are playback-only in the standalone runtime:
+     * the download worker stores raw bytes, which would save the playlist text
+     * instead of audio. Sources serving only HLS chapters must gate downloads.
+     */
+    internal fun isHlsStreamUrl(raw: String?): Boolean {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return false
+        val path = value.substringBefore('?').substringBefore('#')
+        return path.endsWith(".m3u8", ignoreCase = true)
     }
 
     fun coverImageUrl(raw: String?): String? {

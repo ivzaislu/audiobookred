@@ -333,8 +333,10 @@ internal object AbredAudioknigaLifeHtmlParser {
         return hours * 3600L + minutes * 60L + seconds
     }
 
+    // Тот же дефект, что и в AbredAudioknigaOneHtmlParser: href с литеральным
+    // пробелом ронял java.net.URI, и id человека/цикла терялся. Кодируем как браузер.
     private fun absoluteUrl(base: String, raw: String): String = runCatching {
-        URI(base).resolve(raw.trim()).toString()
+        URI(base).resolve(raw.trim().replace(" ", "%20")).toString()
     }.getOrDefault("")
 
     private fun clean(value: String): String = value.replace(Regex("\\s+"), " ").trim()

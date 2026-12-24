@@ -125,6 +125,10 @@ class ApiClientSecurityTest {
             mapOf("Referer" to "https://audiokniga.life/"),
             ApiClient.standaloneProviderRequestHeaders("audioknigalife"),
         )
+        assertEquals(
+            mapOf("Referer" to "https://audiokniga.one/"),
+            ApiClient.standaloneProviderRequestHeaders("audioknigaone"),
+        )
         assertTrue(ApiClient.standaloneProviderRequestHeaders("uknig").isEmpty())
     }
 

@@ -25,6 +25,14 @@ class LiveBookKeyTest {
             "audioknigalife" to "fantastika/912-labirint-otrazhenij.html",
             parseLiveBookKey("audioknigalife:fantastika/912-labirint-otrazhenij.html"),
         )
+        assertEquals(
+            "audioknigaone" to "26169-voron-belyy-istoriya-zhivyh-suschestv.html",
+            parseLiveBookKey("audioknigaone:26169-voron-belyy-istoriya-zhivyh-suschestv.html"),
+        )
+        assertEquals(
+            "audioknigaone" to "fantastika/26169-voron.html",
+            parseLiveBookKey("audioknigaone:fantastika/26169-voron.html"),
+        )
         assertEquals("rutracker" to "6862086", parseLiveBookKey("rutracker:6862086"))
     }
 
@@ -37,6 +45,7 @@ class LiveBookKeyTest {
             )
         )
         assertTrue(sourceSeriesCapabilityAllows("audioknigalife:litrpg/797-igrat-chtoby-zhit-sryv.html"))
+        assertTrue(sourceSeriesCapabilityAllows("audioknigaone:26169-voron-belyy-istoriya-zhivyh-suschestv.html"))
         assertFalse(sourceSeriesCapabilityAllows("myaudiobooks:bad-id"))
     }
 
@@ -61,6 +70,9 @@ class LiveBookKeyTest {
             "audioknigalife:912-book.html",
             "audioknigalife:fantastika/../912-book.html",
             "audioknigalife:fantastika/912-book.html?x=1",
+            "audioknigaone:fantastika/../26169-book.html",
+            "audioknigaone:26169-book.html?x=1",
+            "audioknigaone:fantastika/26169-book.html%2fextra",
             "rutracker:not-a-number",
             "rutracker:6862086?x=1",
         ).forEach { value ->

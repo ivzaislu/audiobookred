@@ -1,5 +1,6 @@
 # Android / Gradle
 .gradle/
+.kotlin/
 **/build/
 local.properties
 
@@ -25,3 +26,6 @@ local.properties
 
 # Agent local files
 .opencode/
+
+# Wrangler local cache (account auth cache must never be committed)
+.wrangler/

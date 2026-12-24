@@ -39,6 +39,9 @@ class AndroidLiveParserHub internal constructor(
     private val audioknigalife by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         AbredAudioknigaLifeParser()
     }
+    private val audioknigaone by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        AbredAudioknigaOneParser()
+    }
     private val rutracker by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         AbredRuTrackerParser(
             context = appContext,
@@ -154,6 +157,23 @@ class AndroidLiveParserHub internal constructor(
                 canLoadSourceSeriesBlock = { bookId, provider -> audioknigalife.canLoadSourceSeries(bookId, provider) },
                 sourceSeriesBlock = { bookId, provider, page, limit ->
                     audioknigalife.sourceSeries(bookId, provider, page, limit)
+                },
+            ),
+            LiveProviderAdapter(
+                sourceCode = AUDIOKNIGAONE_SOURCE,
+                genresBlock = { audioknigaone.genres() },
+                catalogBlock = { page -> audioknigaone.catalog(page) },
+                searchBlock = { query, _, _ -> audioknigaone.search(query) },
+                bookBlock = { bookId -> audioknigaone.book(bookId) },
+                canBrowseAuthorBlock = { id -> audioknigaone.canBrowseAuthor(id) },
+                canBrowseNarratorBlock = { id -> audioknigaone.canBrowseNarrator(id) },
+                canBrowseGenreBlock = { id -> audioknigaone.canBrowseGenre(id) },
+                authorBooksBlock = { id, page, limit -> audioknigaone.authorBooks(id, page, limit) },
+                narratorBooksBlock = { id, page, limit -> audioknigaone.narratorBooks(id, page, limit) },
+                genreBooksBlock = { id, page, limit -> audioknigaone.genreBooks(id, page, limit) },
+                canLoadSourceSeriesBlock = { bookId, provider -> audioknigaone.canLoadSourceSeries(bookId, provider) },
+                sourceSeriesBlock = { bookId, provider, page, limit ->
+                    audioknigaone.sourceSeries(bookId, provider, page, limit)
                 },
             ),
             LiveProviderAdapter(

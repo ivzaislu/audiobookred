@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.data.image.PosterImageCache
 import com.example.data.parser.AndroidLiveParserLocator
 import com.example.ui.AbredApp
+import com.example.ui.CrashReportPrompt
 import com.example.update.AndroidUpdateInfo
 import com.example.update.AndroidUpdateManager
 import com.example.update.InstallStartResult
@@ -54,7 +55,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         pendingUpdate = savedInstanceState?.pendingUpdate()
         enableEdgeToEdge()
-        setContent { AbredApp() }
+        setContent {
+            AbredApp()
+            CrashReportPrompt()
+        }
 
         // A pending update means the Activity may have been recreated while the
         // system unknown-sources screen was open. Do not show a duplicate prompt;

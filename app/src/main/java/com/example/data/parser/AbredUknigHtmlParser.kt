@@ -121,7 +121,9 @@ internal object AbredUknigHtmlParser {
         val heading = clean(document.selectFirst("h1")?.text().orEmpty())
         val name = heading.ifBlank { fallbackName }
         val text = clean(document.text())
-        val count = Regex("([0-9][0-9\\s]*)\\s+(?:аудиокниг|книга|книги|книг)\\b", RegexOption.IGNORE_CASE)
+        // NOTE: `\b` after Cyrillic never matches in java.util.regex (default \w is
+        // ASCII-only), so word end is a negative lookahead instead.
+        val count = Regex("([0-9][0-9\\s]*)\\s+(?:аудиокниг|книга|книги|книг)(?![а-яё])", RegexOption.IGNORE_CASE)
             .find(text)?.groupValues?.getOrNull(1)?.replace(" ", "")?.toIntOrNull() ?: 0
         return name to count
     }

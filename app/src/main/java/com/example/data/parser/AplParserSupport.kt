@@ -99,8 +99,10 @@ internal object AplParserSupport {
         }
         var total = 0L
         Regex("(\\d+)\\s*(?:ч|час)").find(cleaned)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { total += it * 3600L }
-        Regex("(\\d+)\\s*(?:мин|м)\\b").find(cleaned)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { total += it * 60L }
-        Regex("(\\d+)\\s*(?:сек|с)\\b").find(cleaned)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { total += it }
+        // NOTE: `\b` after Cyrillic never matches in java.util.regex (default \w is
+        // ASCII-only), so word end is a negative lookahead instead.
+        Regex("(\\d+)\\s*(?:мин|м)(?![а-яё])").find(cleaned)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { total += it * 60L }
+        Regex("(\\d+)\\s*(?:сек|с)(?![а-яё])").find(cleaned)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { total += it }
         return total
     }
 

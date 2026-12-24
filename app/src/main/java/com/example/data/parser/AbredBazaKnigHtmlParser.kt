@@ -51,8 +51,11 @@ internal object AbredBazaKnigHtmlParser {
     private val hourRegex = Regex("""(\d+)\s*ч(?:ас(?:а|ов)?)?\.?""", RegexOption.IGNORE_CASE)
     private val minuteRegex = Regex("""(\d+)\s*м(?:ин(?:ут(?:а|ы)?)?)?\.?""", RegexOption.IGNORE_CASE)
     private val seriesPositionRegex = Regex("""\((\d+)\)""")
+    // NOTE: `\b` after Cyrillic never matches in java.util.regex (default \w is
+    // ASCII-only) and \w never consumes Cyrillic suffixes, so book-form suffixes are
+    // explicit and word end is a negative lookahead.
     private val countRegex = Regex(
-        """\b(\d+)\s+(?:аудиокниг\w*|книг\w*|сер(?:ий|ии|ия))\b""",
+        """\b(\d+)\s+(?:аудиокниг(?:а|и)?|книг(?:а|и)?|сер(?:ий|ии|ия))(?![а-яё])""",
         RegexOption.IGNORE_CASE,
     )
     private val safeExternalTokenRegex = Regex("""^[\p{L}\p{N}][\p{L}\p{N}._~-]*$""")

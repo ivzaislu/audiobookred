@@ -153,8 +153,10 @@ internal object AbredAplHtmlParser {
         val heading = AplParserSupport.clean(document.selectFirst("h1")?.text().orEmpty())
         val name = heading.takeIf(AplParserSupport::goodLabel) ?: AplParserSupport.clean(fallbackName)
         val text = AplParserSupport.clean(document.text())
+        // NOTE: `\b` after Cyrillic never matches in java.util.regex (default \w is
+        // ASCII-only), so word end is a negative lookahead instead.
         val totalCount = Regex(
-            "(?:Автор|Диктор|Жанр|Цикл)?\\s*[•·]?\\s*([0-9][0-9\\s]*)\\s+(?:книга|книги|книг)\\b",
+            "(?:Автор|Диктор|Жанр|Цикл)?\\s*[•·]?\\s*([0-9][0-9\\s]*)\\s+(?:книга|книги|книг)(?![а-яё])",
             RegexOption.IGNORE_CASE,
         ).find(text)?.groupValues?.getOrNull(1)?.replace(" ", "")?.toIntOrNull() ?: 0
         return AplCollectionMetadata(name, totalCount)

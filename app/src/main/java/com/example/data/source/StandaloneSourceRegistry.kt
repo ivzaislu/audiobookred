@@ -60,6 +60,12 @@ internal object StandaloneSourceRegistry {
             supportsSeries = true,
         ),
         StandaloneSourceDefinition(
+            code = "audioknigaone",
+            displayName = "AudioKniga.one",
+            supportsGenres = true,
+            supportsSeries = true,
+        ),
+        StandaloneSourceDefinition(
             code = "rutracker",
             displayName = "RuTracker",
             // The audiobook forum ids are fixed from the captured RuTracker

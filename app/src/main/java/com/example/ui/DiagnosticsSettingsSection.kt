@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.diagnostics.AppDiagnostics
+import com.example.data.diagnostics.DiagnosticsReportSender
 import com.example.ui.theme.AbredOpacity
 import com.example.ui.theme.AbredSizes
 import com.example.ui.theme.AbredSpacing
@@ -32,6 +33,8 @@ internal fun DiagnosticsSettingsSection() {
     val context = LocalContext.current
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val sendResult by DiagnosticsReportSender.lastResult.collectAsStateWithLifecycle()
+    var reportSending by remember { mutableStateOf(false) }
 
     fun perform(action: suspend () -> Unit) {
         if (busy) return
@@ -82,6 +85,37 @@ internal fun DiagnosticsSettingsSection() {
             onClick = { share(false) },
         )
         DiagnosticsActionRow(
+            title = "Отправить отчёт",
+            subtitle = if (relayConfigured()) {
+                "Текущая сессия логов и сведения о приложении уйдут владельцу приложения"
+            } else {
+                "Сервис отправки отчётов не настроен"
+            },
+            enabled = status.available && status.recording && relayConfigured() && !busy && !reportSending,
+            onClick = {
+                reportSending = true
+                scope.launch {
+                    try {
+                        runCatching { AppDiagnostics.sendReport() }
+                    } finally {
+                        reportSending = false
+                    }
+                }
+            },
+        )
+        sendResult?.let { result ->
+            Text(
+                buildString {
+                    append(reportSendOutcomeMessage(result.outcome))
+                    append(" · ")
+                    append(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(result.atMs)))
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = AbredSpacing.Xs),
+            )
+        }
+        DiagnosticsActionRow(
             title = "Очистить логи",
             subtitle = "Занимают ${formatStorageBytes(status.storedBytes)}. Сохранённые отчёты тоже будут удалены.",
             enabled = status.available && !busy,
@@ -89,7 +123,8 @@ internal fun DiagnosticsSettingsSection() {
             onClick = { perform { withContext(Dispatchers.IO) { AppDiagnostics.clear() } } },
         )
         Text(
-            "Пароли, cookies, токены и адреса запросов не включаются в отчёт.",
+            "Пароли, cookies, токены и адреса запросов не включаются в отчёт. " +
+                "Отправка выполняется только по нажатию кнопки.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = AbredSpacing.Xs),

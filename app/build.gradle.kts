@@ -28,6 +28,16 @@ val updateManifestUrl = providers.environmentVariable("UPDATE_MANIFEST_URL")
     ?.takeIf { it.isNotBlank() }
     ?: defaultUpdateManifestUrl
 
+// Diagnostics relay endpoint (owner-operated). Empty by default: email report
+// sending stays disabled until the owner configures it at build time. No real
+// address or secret belongs in this public source tree.
+val diagnosticsRelayUrl = providers.environmentVariable("DIAGNOSTICS_RELAY_URL")
+    .orElse(providers.gradleProperty("DIAGNOSTICS_RELAY_URL"))
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotBlank() }
+    ?: ""
+
 fun buildConfigString(value: String): String =
     "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
@@ -39,12 +49,13 @@ android {
         applicationId = "com.aistudio.audiobookred.player"
         minSdk = 24
         targetSdk = 36
-        versionCode = 101
-        versionName = "0.5.3.8.6.2"
+        versionCode = 102
+        versionName = "0.5.3.8.6.3"
         ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "com.example.MigrationTestRunner"
         // Public raw.githubusercontent.com/latest.json. No token is embedded in APK.
         buildConfigField("String", "UPDATE_MANIFEST_URL", buildConfigString(updateManifestUrl))
+        buildConfigField("String", "DIAGNOSTICS_RELAY_URL", buildConfigString(diagnosticsRelayUrl))
     }
 
     signingConfigs {
@@ -65,6 +76,8 @@ android {
             versionNameSuffix = "-debug"
             // Never offer a production APK to the side-by-side debug package.
             buildConfigField("String", "UPDATE_MANIFEST_URL", buildConfigString(""))
+            // Debug builds never send diagnostics reports to the owner relay.
+            buildConfigField("String", "DIAGNOSTICS_RELAY_URL", buildConfigString(""))
             // CI provides the protected release keystore so public debug prereleases
             // have a stable signature and can update over an older debug prerelease.
             signingConfigs.findByName("release")?.let { signingConfig = it }
@@ -113,6 +126,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.jsoup)
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.room.runtime)

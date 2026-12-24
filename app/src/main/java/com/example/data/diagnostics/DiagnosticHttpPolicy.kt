@@ -14,7 +14,8 @@ internal object DiagnosticHttpPolicy {
         "audiopolka.club" to "audiopolka", "uknig.com" to "uknig",
         "audioboo.org" to "audioboo", "knigavuhe.org" to "knigavuhe",
         "baza-knig.info" to "bazaknig", "my-audiobooks.com" to "myaudiobooks",
-        "audiokniga.life" to "audioknigalife", "rutracker.org" to "rutracker",
+        "audiokniga.life" to "audioknigalife", "audiokniga.one" to "audioknigaone",
+        "rutracker.org" to "rutracker",
     )
 
     fun source(host: String): String = sites.entries.firstOrNull { matches(host, it.key) }?.value ?: "other"
